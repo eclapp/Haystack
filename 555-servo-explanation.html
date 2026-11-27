@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>How the Transistor-Free NE555 Servo Controllers Work</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --panel: #181b22;
+      --panel-alt: #20242e;
+      --border: #2e3442;
+      --text: #e6eaf2;
+      --muted: #9aa3b2;
+      --accent: #58a6ff;
+      --accent-warm: #ff9e44;
+      --green: #3fb950;
+      --yellow: #d29922;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.65;
+    }
+    .container {
+      max-width: 820px;
+      margin: 2.5rem auto;
+      padding: 0 1.5rem;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 1.25rem;
+      margin-bottom: 2rem;
+    }
+    h1 {
+      margin: 0 0 0.4rem;
+      font-size: 1.75rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 1rem;
+    }
+    section {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.5rem 1.75rem;
+      margin-bottom: 1.5rem;
+    }
+    h2 {
+      margin: 0 0 1rem;
+      font-size: 1.25rem;
+      font-weight: 600;
+      color: var(--accent);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.5rem;
+    }
+    h2.warm {
+      color: var(--accent-warm);
+    }
+    h2.green {
+      color: var(--green);
+    }
+    p {
+      margin: 0 0 1rem;
+    }
+    p:last-child {
+      margin-bottom: 0;
+    }
+    ul {
+      margin: 0.5rem 0 0;
+      padding-left: 1.35rem;
+    }
+    li {
+      margin-bottom: 0.85rem;
+    }
+    li:last-child {
+      margin-bottom: 0;
+    }
+    .pulse-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1rem 0 1.25rem;
+      background: var(--panel-alt);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .pulse-table th,
+    .pulse-table td {
+      padding: 0.65rem 1rem;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    .pulse-table th {
+      color: var(--muted);
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .pulse-table tr:last-child td {
+      border-bottom: none;
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .callout {
+      background: rgba(210, 153, 34, 0.12);
+      border-left: 3px solid var(--yellow);
+      padding: 0.9rem 1.1rem;
+      border-radius: 0 6px 6px 0;
+      margin-top: 1rem;
+      font-size: 0.95rem;
+    }
+    code {
+      background: rgba(255, 255, 255, 0.08);
+      padding: 0.15rem 0.4rem;
+      border-radius: 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.88em;
+    }
+    .nav-back {
+      display: inline-block;
+      margin-top: 0.5rem;
+      color: #7cc4fa;
+      text-decoration: none;
+      font-size: 0.95rem;
+    }
+    .nav-back:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>How Both 555 Servo Circuits Work (Without Transistors)</h1>
+      <p class="subtitle">Component selection and circuit behavior for 6V (4×AA) SG90 servo controllers</p>
+      <a class="nav-back" href="555-servo-controller.html">&larr; Open Interactive Simulator &amp; Diagrams</a>
+    </header>
+
+    <section>
+      <h2>Core Principle: Driving an SG90 Servo Directly from Pin 3</h2>
+      <p>Standard hobby servos like the <strong>Tower Pro SG90</strong> read a <strong>50 Hz PWM signal</strong> (one pulse roughly every 20 ms) where the width of the <strong>high pulse</strong> sets the horn angle:</p>
+      <table class="pulse-table">
+        <thead>
+          <tr>
+            <th>High Pulse Width</th>
+            <th>Servo Horn Position</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="mono">~1.0 ms</td>
+            <td>0° (full counter-clockwise)</td>
+          </tr>
+          <tr>
+            <td class="mono">~1.5 ms</td>
+            <td>90° (center / neutral)</td>
+          </tr>
+          <tr>
+            <td class="mono">~2.0 ms</td>
+            <td>180° (full clockwise)</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>Because the NE555's output (<strong>Pin 3</strong>) can directly source and sink up to <strong>200 mA</strong>&mdash;while the SG90's orange signal wire is a high-impedance logic input drawing less than 1 mA&mdash;Pin 3 drives the servo directly and charges/discharges the timing capacitor using <strong>1N4148 signal diodes</strong> instead of external transistors.</p>
+    </section>
+
+    <section>
+      <h2 class="warm">Circuit A: 2 Momentary Pushbuttons (Smooth Sweep &amp; Hold)</h2>
+      <ul>
+        <li><strong>10 &micro;F Capacitor (<code>C<sub>hold</sub></code>) on Pin 5 (Control Voltage):</strong> Pin 5 sets the internal switching thresholds of the 555 timer. Connecting a low-leakage 10 &micro;F capacitor to Pin 5 creates an analog "memory" voltage that smoothly scales the output pulse width between 1.0 ms and 2.0 ms.</li>
+        <li><strong>Two Momentary Buttons + 100 k&Omega; Resistor (<code>R<sub>sweep</sub></code>):</strong> Holding <strong>Button 2</strong> connects <code>C<sub>hold</sub></code> through <code>R<sub>sweep</sub></code> to +6V, ramping the voltage up and sweeping the servo toward <strong>180°</strong>. Holding <strong>Button 1</strong> drains <code>C<sub>hold</sub></code> through <code>R<sub>sweep</sub></code> to GND, sweeping the servo back toward <strong>0°</strong>. Releasing both buttons leaves <code>C<sub>hold</sub></code> isolated so the servo holds its position.</li>
+        <li><strong>1N4148 Diode (<code>D1</code>) + 15 k&Omega; &amp; 270 k&Omega; Resistors + 100 nF Capacitor (<code>C1</code>):</strong> A standard 555 astable circuit cannot generate a 5%&ndash;10% duty cycle (short high pulse, long low gap). <code>D1</code> bypasses the 270 k&Omega; resistor during charging so the pulse stays short (1&ndash;2 ms through the 15 k&Omega; path), while forcing discharge through the full 270 k&Omega; resistor to maintain the ~18.5 ms low gap.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2 class="green">Circuit B: Potentiometer Control (Direct Dial Sweep)</h2>
+      <ul>
+        <li><strong>10 k&Omega; Linear Potentiometer + Two 1N4148 Diodes (<code>D1</code>, <code>D2</code>):</strong> Instead of changing Pin 5 voltage, <code>D1</code> and <code>D2</code> split the charging and discharging paths across opposite halves of the potentiometer track. Turning the knob increases charging resistance while decreasing discharging resistance (or vice versa), sweeping the servo across 0°&ndash;180°.</li>
+        <li><strong>10 k&Omega; Minimum-Pulse Resistor (<code>R1</code>):</strong> Placed in series before the potentiometer so that even when the knob is turned to 0 &Omega;, the high pulse never drops below ~0.7&ndash;1.0 ms&mdash;preventing the SG90 gears from slamming into their mechanical end stop.</li>
+        <li><strong>270 k&Omega; Frame Resistor + 100 nF Capacitor (<code>C1</code>):</strong> Keeps the low gap around 18.5 ms so the frame rate stays near 50 Hz across the entire rotation of the knob.</li>
+        <li><strong>10 nF Capacitor on Pin 5:</strong> Filters electrical noise from the 555's internal voltage divider so the servo does not jitter.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Shared 6V (4&times;AA) Power Supply Component</h2>
+      <ul>
+        <li><strong>470 &micro;F Electrolytic Capacitor across +6V and GND:</strong> Fresh AA batteries deliver ~6.0V&ndash;6.2V, which fits safely within both the NE555 (4.5V&ndash;16V) and SG90 (4.8V&ndash;6.0V) ratings. However, when the SG90 motor starts moving, it pulls a brief current spike that can dip battery voltage; the 470 &micro;F reservoir capacitor absorbs that surge so the 555 timer stays rock-steady.</li>
+      </ul>
+      <div class="callout">
+        <strong>Polarity Reminder:</strong> Make sure the negative stripe on the <strong>470 &micro;F electrolytic capacitor</strong> (and on the <strong>10 &micro;F <code>C<sub>hold</sub></code> capacitor</strong> in Circuit A) connects to the <strong>GND</strong> rail, and the longer positive lead connects to <strong>+6V</strong> (or Pin 5 for <code>C<sub>hold</sub></code>).
+      </div>
+    </section>
+  </div>
+</body>
+</html>
