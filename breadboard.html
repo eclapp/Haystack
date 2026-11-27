@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3-Button CMOS 555 SG90 Servo — Interactive Breadboard Layout</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --panel: #131c31;
+    --border: #26344f;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --board: #e2e8f0;
+    --board-shadow: #cbd5e1;
+  }
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body {
+    margin: 0; padding: 16px; background: var(--bg); color: var(--text);
+    display: flex; flex-direction: column; align-items: center;
+  }
+  .wrap { max-width: 1260px; width: 100%; display: grid; gap: 12px; }
+  header {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    padding: 14px 18px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+  }
+  h1 { font-size: 1.12rem; margin: 0; }
+  .sub { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+  .step-bar { display: flex; flex-wrap: wrap; gap: 6px; }
+  .step-btn {
+    background: #1e293b; color: var(--text); border: 1px solid #475569;
+    padding: 6px 11px; border-radius: 7px; font-size: 0.78rem; font-weight: 600;
+    cursor: pointer; transition: all 0.12s;
+  }
+  .step-btn:hover { border-color: var(--accent); }
+  .step-btn.active { background: #0284c7; border-color: #7dd3fc; color: #fff; }
+  .layout-grid { display: grid; grid-template-columns: 1.45fr 1fr; gap: 14px; }
+  @media (max-width: 960px) { .layout-grid { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px;
+    display: flex; flex-direction: column;
+  }
+  .card-title {
+    font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
+    color: var(--accent); margin-bottom: 8px; display: flex; justify-content: space-between;
+  }
+  svg { width: 100%; height: auto; border-radius: 10px; background: #090e1a; border: 1px solid #1e293b; }
+  .inspector-box {
+    background: #090e1a; border: 1px solid #1e293b; border-radius: 8px; padding: 12px;
+    margin-bottom: 12px; min-height: 112px;
+  }
+  .net-badge {
+    display: inline-block; padding: 3px 8px; border-radius: 5px; font-size: 0.74rem;
+    font-weight: 700; background: rgba(56,189,248,0.16); color: var(--accent); margin-bottom: 6px;
+  }
+  .ins-title { font-size: 1rem; font-weight: 700; margin-bottom: 4px; }
+  .ins-desc { font-size: 0.84rem; color: var(--muted); line-height: 1.45; }
+  .bom-list { display: grid; gap: 6px; font-size: 0.82rem; max-height: 490px; overflow-y: auto; padding-right: 4px; }
+  .bom-item {
+    background: #0f172a; border: 1px solid #1e293b; border-radius: 7px; padding: 8px 10px;
+    display: flex; justify-content: space-between; align-items: center; cursor: pointer;
+    transition: border-color 0.12s;
+  }
+  .bom-item:hover, .bom-item.hl { border-color: var(--accent); background: #16223b; }
+  .bom-name { font-weight: 600; color: #f8fafc; }
+  .bom-loc { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.76rem; color: var(--accent); }
+  .hole { fill: #334155; stroke: #94a3b8; stroke-width: 0.6; cursor: pointer; }
+  .hole.net-active { fill: #38bdf8; stroke: #fff; stroke-width: 1.4; r: 4.3; }
+  .comp-group { cursor: pointer; transition: opacity 0.18s; }
+  .comp-group.dimmed { opacity: 0.14; pointer-events: none; }
+  .comp-group.net-hl { filter: drop-shadow(0 0 6px #38bdf8); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>3-Button CMOS 555 SG90 Servo — Interactive Breadboard Layout</h1>
+      <div class="sub">Hover or click any component, jumper, or breadboard hole to highlight its electrical net and verify row coordinates</div>
+    </div>
+    <div class="step-bar" id="stepBar">
+      <button class="step-btn active" onclick="setStep(0)">All Parts</button>
+      <button class="step-btn" onclick="setStep(1)">Step 1: Power</button>
+      <button class="step-btn" onclick="setStep(2)">Step 2: 555 IC</button>
+      <button class="step-btn" onclick="setStep(3)">Step 3: 50Hz Timing</button>
+      <button class="step-btn" onclick="setStep(4)">Step 4: Pin 5 &amp; Trim</button>
+      <button class="step-btn" onclick="setStep(5)">Step 5: Buttons</button>
+      <button class="step-btn" onclick="setStep(6)">Step 6: Servo</button>
+    </div>
+  </header>
+
+  <div class="layout-grid">
+    <!-- LEFT: INTERACTIVE BREADBOARD SVG -->
+    <div class="card">
+      <div class="card-title">
+        <span>Half-Size 30-Row Breadboard (Top View)</span>
+        <span id="stepTitle" style="color:#94a3b8;">SHOWING ALL 6 ASSEMBLY STEPS</span>
+      </div>
+      <svg id="bbSvg" viewBox="0 0 540 760"></svg>
+    </div>
+
+    <!-- RIGHT: NET INSPECTOR & CHECKLIST -->
+    <div class="card">
+      <div class="card-title">
+        <span>Net &amp; Coordinate Inspector</span>
+        <span style="color:#94a3b8;">CLICK TO LOCK</span>
+      </div>
+      <div class="inspector-box" id="inspector">
+        <div class="net-badge" id="insNet">READY — HOVER ANY PART OR HOLE</div>
+        <div class="ins-title" id="insTitle">30-Row Solderless Breadboard</div>
+        <div class="ins-desc" id="insDesc">
+          Columns <b>A–E</b> are connected horizontally on each row, and columns <b>F–J</b> are connected horizontally across the center trench. Use the Step buttons above to build one stage at a time.
+        </div>
+      </div>
+
+      <div class="card-title" style="margin-top:4px;">
+        <span>Component &amp; Jumper Checklist</span>
+        <span id="countBadge" style="color:#94a3b8;">24 ITEMS</span>
+      </div>
+      <div class="bom-list" id="bomList"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const svgNS = "http://www.w3.org/2000/svg";
+  const svg = document.getElementById("bbSvg");
+
+  // Breadboard coordinate geometry
+  const colsLeft = ["A", "B", "C", "D", "E"];
+  const colsRight = ["F", "G", "H", "I", "J"];
+  const rowStartY = 48;
+  const rowStepY = 22.8;
+
+  const colX = {
+    "L+": 42, "L-": 64,
+    "A": 106, "B": 130, "C": 154, "D": 178, "E": 202,
+    "F": 258, "G": 282, "H": 306, "I": 330, "J": 354,
+    "R+": 396, "R-": 418
+  };
+
+  function getPt(coord) {
+    if (coord.startsWith("L+") || coord.startsWith("L-") || coord.startsWith("R+") || coord.startsWith("R-")) {
+      const rail = coord.slice(0, 2);
+      const row = parseInt(coord.slice(2), 10);
+      return { x: colX[rail], y: rowStartY + (row - 1) * rowStepY };
+    }
+    const col = coord[0];
+    const row = parseInt(coord.slice(1), 10);
+    return { x: colX[col], y: rowStartY + (row - 1) * rowStepY };
+  }
+
+  // Electrical net mapping for any hole coordinate
+  function getNet(coord) {
+    if (coord.startsWith("L+") || coord.startsWith("R+")) return "VCC (+6.0V Rail)";
+    if (coord.startsWith("L-") || coord.startsWith("R-")) return "GND (0V Rail)";
+
+    const col = coord[0];
+    const row = parseInt(coord.slice(1), 10);
+    const side = ["A","B","C","D","E"].includes(col) ? "L" : "R";
+    const strip = `${side}${row}`;
+
+    // Hardwired net equivalence groups
+    const netMap = {
+      "L10": "GND (0V Rail)",
+      "R10": "VCC (+6.0V Rail)",
+      "L13": "VCC (+6.0V Rail)",
+      "L11": "PIN 2/6 TIMING NODE (C1, D1, D2)",
+      "R12": "PIN 2/6 TIMING NODE (C1, D1, D2)",
+      "R11": "PIN 7 DISCHARGE NODE (270kΩ)",
+      "R7":  "D2 CATHODE / 270kΩ NODE",
+      "R8":  "R_CHARGE / D1 ANODE NODE",
+      "L12": "PIN 3 OUTPUT (220Ω)",
+      "L26": "SG90 SIGNAL LINE (Orange)",
+      "L27": "VCC (+6.0V Rail)",
+      "L28": "GND (0V Rail)",
+      "R13": "PIN 5 MEMORY BUS (C_mem, Buttons A/B/C)",
+      "R18": "PIN 5 MEMORY BUS (C_mem, Buttons A/B/C)",
+      "L18": "PIN 5 MEMORY BUS (C_mem, Buttons A/B/C)",
+      "R22": "PIN 5 MEMORY BUS (C_mem, Buttons A/B/C)",
+      "R24": "BTN C / 100Ω CENTER NODE",
+      "R26": "VCC (+6.0V Rail)",
+      "R27": "TRIMPOT WIPER (Center Voltage)",
+      "R28": "GND (0V Rail)",
+      "L15": "BTN B UPPER NODE (240kΩ)",
+      "L17": "BTN B LOWER NODE (100kΩ)",
+      "L20": "BTN A UPPER NODE (33kΩ)",
+      "L22": "BTN A LOWER NODE (22kΩ)"
+    };
+    return netMap[strip] || `Breadboard Strip ${side}-Row ${row}`;
+  }
+
+  // Component definitions matching the exact row-by-row guide
+  const parts = [
+    // Step 1: Power Rails & Decoupling
+    { id: "p_rail_vcc", step: 1, type: "wire", a: "L+1", b: "R+1", color: "#ef4444", net: "VCC (+6.0V Rail)", name: "Top +6V Cross-Jumper", loc: "L+1 ↔ R+1", desc: "Ties the left and right +6V power rails together." },
+    { id: "p_rail_gnd", step: 1, type: "wire", a: "L-30", b: "R-30", color: "#334155", net: "GND (0V Rail)", name: "Bottom GND Cross-Jumper", loc: "L-30 ↔ R-30", desc: "Ties the left and right Ground rails together." },
+    { id: "c_bulk", step: 1, type: "ecap", a: "L+2", b: "L-2", val: "470µF", net: "VCC (+6.0V Rail)", name: "Bulk Decoupling Capacitor (470 µF)", loc: "+ to L+2, - to L-2", desc: "Absorbs 500–800 mA SG90 motor startup spikes so the 555 thresholds never dip." },
+    { id: "c_dec", step: 1, type: "ccap", a: "R+3", b: "R-3", val: "100nF", net: "VCC (+6.0V Rail)", name: "High-Freq Decoupling Cap (100 nF)", loc: "R+3 ↔ R-3", desc: "Filters high-frequency brush noise from the servo motor." },
+
+    // Step 2: CMOS 555 & Power/Trigger Jumpers
+    { id: "ic_555", step: 2, type: "ic", rowStart: 10, rowEnd: 13, net: "PIN 2/6 TIMING NODE (C1, D1, D2)", name: "CMOS 555 Timer (TLC555 / LMC555)", loc: "Rows 10–13 (Cols E & F)", desc: "Straddles center trench. Pin 1=E10, Pin 2=E11, Pin 3=E12, Pin 4=E13, Pin 5=F13, Pin 6=F12, Pin 7=F11, Pin 8=F10." },
+    { id: "w_pin1", step: 2, type: "wire", a: "E10", b: "L-10", color: "#334155", net: "GND (0V Rail)", name: "Pin 1 GND Jumper", loc: "E10 ↔ L-10", desc: "Connects 555 Pin 1 (GND) to the left Ground rail." },
+    { id: "w_pin4", step: 2, type: "wire", a: "E13", b: "L+13", color: "#ef4444", net: "VCC (+6.0V Rail)", name: "Pin 4 RESET Jumper", loc: "E13 ↔ L+13", desc: "Holds 555 Pin 4 (RESET) HIGH at +6V so the oscillator runs continuously." },
+    { id: "w_pin8", step: 2, type: "wire", a: "F10", b: "R+10", color: "#ef4444", net: "VCC (+6.0V Rail)", name: "Pin 8 VCC Jumper", loc: "F10 ↔ R+10", desc: "Supplies +6V power to 555 Pin 8." },
+    { id: "w_p2_p6", step: 2, type: "wire", a: "E11", b: "F12", color: "#0284c7", net: "PIN 2/6 TIMING NODE (C1, D1, D2)", name: "Pin 2 to Pin 6 Jumper", loc: "E11 ↔ F12", desc: "Ties Trigger (Pin 2) and Threshold (Pin 6) together across the trench." },
+
+    // Step 3: 50 Hz Diode-Steered Timing Network
+    { id: "c1_cap", step: 3, type: "ccap", a: "G12", b: "R-12", val: "100nF", net: "PIN 2/6 TIMING NODE (C1, D1, D2)", name: "Timing Capacitor C1 (100 nF)", loc: "G12 ↔ R-12", desc: "Main oscillator capacitor (film or C0G ceramic recommended for zero angle drift)." },
+    { id: "r_chg", step: 3, type: "res", a: "R+8", b: "H8", val: "22kΩ", bands: ["#ef4444","#ef4444","#f97316"], net: "R_CHARGE / D1 ANODE NODE", name: "Charge Resistor R_charge (22 kΩ)", loc: "R+8 ↔ H8", desc: "Sets the 0.5–2.5 ms HIGH pulse range alongside Pin 5 voltage." },
+    { id: "d1_diode", step: 3, type: "diode", a: "I8", b: "I12", val: "D1 1N4148", net: "PIN 2/6 TIMING NODE (C1, D1, D2)", name: "Charge Steering Diode D1 (1N4148)", loc: "Anode I8 → Cathode I12", desc: "Band faces Row 12 (Pin 6). Allows C1 to charge through 22 kΩ while blocking discharge." },
+    { id: "d2_diode", step: 3, type: "diode", a: "J12", b: "J7", val: "D2 1N4148", net: "D2 CATHODE / 270kΩ NODE", name: "Discharge Steering Diode D2 (1N4148)", loc: "Anode J12 → Cathode J7", desc: "Band faces Row 7. Steers C1 discharge into the 270 kΩ resistor during the LOW gap." },
+    { id: "r_disch", step: 3, type: "res", a: "H7", b: "H11", val: "270kΩ", bands: ["#ef4444","#a855f7","#eab308"], net: "PIN 7 DISCHARGE NODE (270kΩ)", name: "Discharge Resistor R_disch (270 kΩ)", loc: "H7 ↔ H11", desc: "Sets the ~18.7 ms LOW frame gap into Pin 7 (DISCH)." },
+
+    // Step 4: Pin 5 Memory Bus & 10k Trimpot
+    { id: "w_p5_bus", step: 4, type: "wire", a: "G13", b: "G18", color: "#8b5cf6", net: "PIN 5 MEMORY BUS (C_mem, Buttons A/B/C)", name: "Pin 5 Bus Jumper", loc: "G13 ↔ G18", desc: "Extends Pin 5 (CTRL) down to Row 18 so C_mem and all three buttons meet cleanly." },
+    { id: "c_mem", step: 4, type: "ecap", a: "F18", b: "R-18", val: "22µF", net: "PIN 5 MEMORY BUS (C_mem, Buttons A/B/C)", name: "Memory Capacitor C_mem (22 µF)", loc: "+ to F18, - to R-18", desc: "Stores the analog control voltage on Pin 5 so the servo holds any angle when buttons are released." },
+    { id: "trim_pot", step: 4, type: "pot", rTop: 26, rMid: 27, rBot: 28, col: "J", net: "TRIMPOT WIPER (Center Voltage)", name: "10 kΩ Calibration Trimpot", loc: "J26 (+), J27 (Wiper), J28 (-)", desc: "Sets the exact 90° center voltage (~3.55 V) for Button C." },
+    { id: "w_pot_vcc", step: 4, type: "wire", a: "J26", b: "R+26", color: "#ef4444", net: "VCC (+6.0V Rail)", name: "Trimpot Top +6V Jumper", loc: "J26 ↔ R+26", desc: "Connects top leg of 10 kΩ trimpot to +6V." },
+    { id: "w_pot_gnd", step: 4, type: "wire", a: "J28", b: "R-28", color: "#334155", net: "GND (0V Rail)", name: "Trimpot Bottom GND Jumper", loc: "J28 ↔ R-28", desc: "Connects bottom leg of 10 kΩ trimpot to GND." },
+    { id: "r_100", step: 4, type: "res", a: "I27", b: "I24", val: "100Ω", bands: ["#92400e","#0f172a","#92400e"], net: "BTN C / 100Ω CENTER NODE", name: "Center Snap Resistor (100 Ω)", loc: "I27 ↔ I24", desc: "Limits surge current when Button C rapidly charges/discharges C_mem to center." },
+
+    // Step 5: Three Push Buttons (A, B, C)
+    { id: "btn_c", step: 5, type: "btn", a: "H22", b: "H24", label: "BTN C (CTR)", accent: "#0284c7", net: "BTN C / 100Ω CENTER NODE", name: "Button C — Center Reset", loc: "H22 ↔ H24", desc: "Momentarily connects the 10 kΩ trimpot wiper (via 100 Ω) to Pin 5, snapping the servo to 90°." },
+    { id: "w_btnc_bus", step: 5, type: "wire", a: "G22", b: "H18", color: "#0284c7", net: "PIN 5 MEMORY BUS (C_mem, Buttons A/B/C)", name: "Button C to Pin 5 Bus Jumper", loc: "G22 ↔ H18", desc: "Routes Button C output into the Pin 5 memory bus at Row 18." },
+    { id: "w_bus_cross", step: 5, type: "wire", a: "C18", b: "F18", color: "#8b5cf6", net: "PIN 5 MEMORY BUS (C_mem, Buttons A/B/C)", name: "Pin 5 Trench Bridge", loc: "C18 ↔ F18", desc: "Carries the Pin 5 memory bus across the center trench to Buttons A and B on the left." },
+    { id: "r_lim_hi", step: 5, type: "res", a: "L+15", b: "A15", val: "240kΩ", bands: ["#ef4444","#eab308","#eab308"], net: "BTN B UPPER NODE (240kΩ)", name: "Upper End-Stop Resistor R_lim_hi (240 kΩ)", loc: "L+15 ↔ A15", desc: "Caps maximum Pin 5 voltage at ~4.34 V (180°) so the servo never buzzes against its stop." },
+    { id: "btn_b", step: 5, type: "btn", a: "B15", b: "B17", label: "BTN B (CW)", accent: "#16a34a", net: "BTN B LOWER NODE (100kΩ)", name: "Button B — Step Clockwise (180°)", loc: "B15 ↔ B17", desc: "Trickles charge from +6V into C_mem to step the servo smoothly toward 180°." },
+    { id: "r_jog_b", step: 5, type: "res", a: "B17", b: "B18", val: "100kΩ", bands: ["#92400e","#0f172a","#eab308"], net: "PIN 5 MEMORY BUS (C_mem, Buttons A/B/C)", name: "CW Jog Speed Resistor (100 kΩ)", loc: "B17 ↔ B18", desc: "Controls how fast the servo sweeps when holding Button B." },
+    { id: "r_jog_a", step: 5, type: "res", a: "B18", b: "B20", val: "33kΩ", bands: ["#f97316","#f97316","#f97316"], net: "BTN A UPPER NODE (33kΩ)", name: "CCW Jog Speed Resistor (33 kΩ)", loc: "B18 ↔ B20", desc: "Controls how fast the servo sweeps when holding Button A." },
+    { id: "btn_a", step: 5, type: "btn", a: "B20", b: "B22", label: "BTN A (CCW)", accent: "#e11d48", net: "BTN A LOWER NODE (22kΩ)", name: "Button A — Step Counter-Clockwise (0°)", loc: "B20 ↔ B22", desc: "Drains charge from C_mem toward GND to step the servo smoothly toward 0°." },
+    { id: "r_lim_lo", step: 5, type: "res", a: "A22", b: "L-22", val: "22kΩ", bands: ["#ef4444","#ef4444","#f97316"], net: "BTN A LOWER NODE (22kΩ)", name: "Lower End-Stop Resistor R_lim_lo (22 kΩ)", loc: "A22 ↔ L-22", desc: "Clamps minimum Pin 5 voltage at ~1.81 V (0°) so the servo stops cleanly at 0°." },
+
+    // Step 6: SG90 Servo Output
+    { id: "r_sig", step: 6, type: "res", a: "D12", b: "D26", val: "220Ω", bands: ["#ef4444","#ef4444","#92400e"], net: "SG90 SIGNAL LINE (Orange)", name: "Servo Signal Protection Resistor (220 Ω)", loc: "D12 ↔ D26", desc: "Connects Pin 3 (OUT) to the SG90 orange signal pin while limiting fault currents." },
+    { id: "servo_hdr", step: 6, type: "header", rows: [26, 27, 28], col: "C", net: "SG90 SIGNAL LINE (Orange)", name: "SG90 3-Pin Servo Header", loc: "C26 (Sig), C27 (+6V), C28 (GND)", desc: "Plug the SG90 connector here: Orange=Row 26, Red=Row 27, Brown=Row 28." },
+    { id: "w_srv_vcc", step: 6, type: "wire", a: "B27", b: "L+27", color: "#ef4444", net: "VCC (+6.0V Rail)", name: "Servo +6V Power Jumper", loc: "B27 ↔ L+27", desc: "Supplies +6V to the SG90 middle red wire." },
+    { id: "w_srv_gnd", step: 6, type: "wire", a: "B28", b: "L-28", color: "#334155", net: "GND (0V Rail)", name: "Servo Ground Jumper", loc: "B28 ↔ L-28", desc: "Connects the SG90 brown ground wire to GND." }
+  ];
+
+  function el(tag, attrs, parent) {
+    const node = document.createElementNS(svgNS, tag);
+    for (const k in attrs) node.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(node);
+    return node;
+  }
+
+  // Draw base breadboard body
+  function drawBreadboard() {
+    el("rect", { x: 20, y: 20, width: 420, height: 715, rx: 14, fill: "#f1f5f9", stroke: "#94a3b8", "stroke-width": 2 }, svg);
+    // Center IC Trench
+    el("rect", { x: 218, y: 28, width: 24, height: 698, rx: 4, fill: "#cbd5e1" }, svg);
+
+    // Rail Stripes
+    el("line", { x1: 34, y1: 36, x2: 34, y2: 720, stroke: "#ef4444", "stroke-width": 2 }, svg);
+    el("line", { x1: 72, y1: 36, x2: 72, y2: 720, stroke: "#2563eb", "stroke-width": 2 }, svg);
+    el("line", { x1: 388, y1: 36, x2: 388, y2: 720, stroke: "#ef4444", "stroke-width": 2 }, svg);
+    el("line", { x1: 426, y1: 36, x2: 426, y2: 720, stroke: "#2563eb", "stroke-width": 2 }, svg);
+
+    // Column Headers
+    for (const [col, x] of Object.entries(colX)) {
+      el("text", {
+        x, y: 35, "text-anchor": "middle", fill: col.includes("+") ? "#dc2626" : col.includes("-") ? "#2563eb" : "#334155",
+        "font-size": 10, "font-weight": 800
+      }, svg).textContent = col.replace("L","").replace("R","");
+    }
+
+    // 30 Rows of Holes
+    for (let r = 1; r <= 30; r++) {
+      const y = rowStartY + (r - 1) * rowStepY;
+      // Row numbers
+      el("text", { x: 87, y: y + 3.5, "text-anchor": "middle", fill: "#64748b", "font-size": 9, "font-weight": 700 }, svg).textContent = r;
+      el("text", { x: 373, y: y + 3.5, "text-anchor": "middle", fill: "#64748b", "font-size": 9, "font-weight": 700 }, svg).textContent = r;
+
+      const rowCoords = [`L+${r}`, `L-${r}`, ...colsLeft.map(c => `${c}${r}`), ...colsRight.map(c => `${c}${r}`), `R+${r}`, `R-${r}`];
+      for (const coord of rowCoords) {
+        const pt = getPt(coord);
+        const net = getNet(coord);
+        const c = el("circle", {
+          cx: pt.x, cy: pt.y, r: 3.2, class: "hole",
+          "data-coord": coord, "data-net": net
+        }, svg);
+        c.addEventListener("mouseenter", () => highlightNet(net, `Hole ${coord}`, `Connected to: ${net}`));
+        c.addEventListener("click", () => lockNet(net, `Hole ${coord}`, `Connected to: ${net}`));
+      }
+    }
+
+    // Legend on right margin of SVG
+    const leg = el("g", { transform: "translate(452, 32)" }, svg);
+    el("text", { x: 0, y: 0, fill: "#38bdf8", "font-size": 10, "font-weight": 800 }, leg).textContent = "KEY NOTES";
+    const notes = [
+      ["IC Notch", "Faces Row 10"],
+      ["D1 Band", "Faces Row 12"],
+      ["D2 Band", "Faces Row 7"],
+      ["470µF (-)", "Stripe to L-2"],
+      ["22µF (-)", "Stripe to R-18"],
+      ["SG90 Pins", "26:Org 27:Red 28:Brn"]
+    ];
+    notes.forEach(([k, v], i) => {
+      const y = 20 + i * 32;
+      el("text", { x: 0, y, fill: "#e2e8f0", "font-size": 9.5, "font-weight": 700 }, leg).textContent = k;
+      el("text", { x: 0, y: y + 12, fill: "#94a3b8", "font-size": 8.5 }, leg).textContent = v;
+    });
+  }
+
+  // Draw all components
+  function drawParts() {
+    parts.forEach(p => {
+      const g = el("g", {
+        class: "comp-group",
+        id: `grp_${p.id}`,
+        "data-step": p.step,
+        "data-net": p.net
+      }, svg);
+
+      if (p.type === "wire") {
+        const p1 = getPt(p.a), p2 = getPt(p.b);
+        el("line", { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, stroke: p.color, "stroke-width": 4.2, "stroke-linecap": "round" }, g);
+        el("circle", { cx: p1.x, cy: p1.y, r: 2.5, fill: "#f8fafc" }, g);
+        el("circle", { cx: p2.x, cy: p2.y, r: 2.5, fill: "#f8fafc" }, g);
+      }
+
+      if (p.type === "res") {
+        const p1 = getPt(p.a), p2 = getPt(p.b);
+        el("line", { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, stroke: "#94a3b8", "stroke-width": 2.4 }, g);
+        const mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
+        const ang = Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180 / Math.PI;
+        const rg = el("g", { transform: `translate(${mx},${my}) rotate(${ang})` }, g);
+        el("rect", { x: -14, y: -5.5, width: 28, height: 11, rx: 4, fill: "#fde68a", stroke: "#78350f", "stroke-width": 1.2 }, rg);
+        p.bands.forEach((b, idx) => {
+          el("rect", { x: -8 + idx * 6, y: -5, width: 3, height: 10, fill: b }, rg);
+        });
+        el("rect", { x: -16, y: -8, width: 32, height: 16, rx: 3, fill: "#0f172a", opacity: 0.82 }, g);
+        el("text", { x: mx, y: my + 3, "text-anchor": "middle", fill: "#f8fafc", "font-size": 8.5, "font-weight": 800 }, g).textContent = p.val;
+      }
+
+      if (p.type === "diode") {
+        const p1 = getPt(p.a), p2 = getPt(p.b);
+        el("line", { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, stroke: "#94a3b8", "stroke-width": 2.4 }, g);
+        const mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
+        const ang = Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180 / Math.PI;
+        const dg = el("g", { transform: `translate(${mx},${my}) rotate(${ang})` }, g);
+        el("rect", { x: -13, y: -5.5, width: 26, height: 11, rx: 3, fill: "#fb923c", stroke: "#7c2d12", "stroke-width": 1.2 }, dg);
+        // Cathode band near +x (target b)
+        el("rect", { x: 6, y: -5.5, width: 4.5, height: 11, fill: "#0f172a" }, dg);
+        el("text", { x: mx + 18, y: my + 3, fill: "#0f172a", "font-size": 8.5, "font-weight": 800 }, g).textContent = p.val;
+      }
+
+      if (p.type === "ecap") {
+        const p1 = getPt(p.a), p2 = getPt(p.b);
+        el("line", { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, stroke: "#94a3b8", "stroke-width": 2.5 }, g);
+        const mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
+        el("circle", { cx: mx, cy: my, r: 11, fill: "#1e293b", stroke: "#38bdf8", "stroke-width": 1.8 }, g);
+        // Polarity stripe on negative side (p2)
+        const dx = p2.x - p1.x;
+        el("path", {
+          d: dx > 0 ? `M ${mx+4} ${my-9} A 11 11 0 0 1 ${mx+4} ${my+9}` : `M ${mx-4} ${my-9} A 11 11 0 0 0 ${mx-4} ${my+9}`,
+          fill: "none", stroke: "#cbd5e1", "stroke-width": 3.5
+        }, g);
+        el("text", { x: mx, y: my + 3, "text-anchor": "middle", fill: "#f8fafc", "font-size": 7.5, "font-weight": 800 }, g).textContent = p.val;
+      }
+
+      if (p.type === "ccap") {
+        const p1 = getPt(p.a), p2 = getPt(p.b);
+        el("line", { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, stroke: "#94a3b8", "stroke-width": 2.4 }, g);
+        const mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
+        el("rect", { x: mx - 13, y: my - 6.5, width: 26, height: 13, rx: 5, fill: "#f59e0b", stroke: "#78350f", "stroke-width": 1.2 }, g);
+        el("text", { x: mx, y: my + 3, "text-anchor": "middle", fill: "#0f172a", "font-size": 7.5, "font-weight": 800 }, g).textContent = p.val;
+      }
+
+      if (p.type === "ic") {
+        const pTop = getPt(`E${p.rowStart}`), pBot = getPt(`F${p.rowEnd}`);
+        el("rect", {
+          x: pTop.x - 4, y: pTop.y - 8, width: (pBot.x - pTop.x) + 8, height: (pBot.y - pTop.y) + 16,
+          rx: 5, fill: "#1e293b", stroke: "#38bdf8", "stroke-width": 2
+        }, g);
+        // Notch at top (Row 10)
+        el("path", { d: `M 224 ${pTop.y - 8} A 6 6 0 0 0 236 ${pTop.y - 8}`, fill: "#0f172a" }, g);
+        el("text", { x: 230, y: (pTop.y + pBot.y)/2 + 3, "text-anchor": "middle", fill: "#f8fafc", "font-size": 10, "font-weight": 800 }, g).textContent = "555";
+      }
+
+      if (p.type === "btn") {
+        const p1 = getPt(p.a), p2 = getPt(p.b);
+        const mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
+        el("rect", { x: mx - 14, y: p1.y - 5, width: 28, height: (p2.y - p1.y) + 10, rx: 5, fill: "#334155", stroke: p.accent, "stroke-width": 2 }, g);
+        el("circle", { cx: mx, cy: my, r: 8, fill: p.accent }, g);
+        el("text", { x: mx + 18, y: my + 3, fill: "#0f172a", "font-size": 8.5, "font-weight": 800 }, g).textContent = p.label;
+      }
+
+      if (p.type === "pot") {
+        const p1 = getPt(`${p.col}${p.rTop}`), p3 = getPt(`${p.col}${p.rBot}`);
+        const my = (p1.y + p3.y) / 2;
+        el("rect", { x: p1.x - 11, y: p1.y - 6, width: 22, height: (p3.y - p1.y) + 12, rx: 5, fill: "#0284c7", stroke: "#0f172a", "stroke-width": 1.5 }, g);
+        el("circle", { cx: p1.x, cy: my, r: 7, fill: "#f8fafc", stroke: "#334155", "stroke-width": 1.2 }, g);
+        el("line", { x1: p1.x - 4, y1: my - 4, x2: p1.x + 4, y2: my + 4, stroke: "#334155", "stroke-width": 1.8 }, g);
+        el("text", { x: p1.x, y: p3.y + 18, "text-anchor": "middle", fill: "#0f172a", "font-size": 8.5, "font-weight": 800 }, g).textContent = "10k TRIM";
+      }
+
+      if (p.type === "header") {
+        const p1 = getPt(`${p.col}${p.rows[0]}`), p3 = getPt(`${p.col}${p.rows[2]}`);
+        el("rect", { x: p1.x - 8, y: p1.y - 7, width: 16, height: (p3.y - p1.y) + 14, rx: 3, fill: "#0f172a", stroke: "#f59e0b", "stroke-width": 1.8 }, g);
+        p.rows.forEach((r, idx) => {
+          const pt = getPt(`${p.col}${r}`);
+          const pinColors = ["#f97316", "#ef4444", "#78350f"];
+          el("rect", { x: pt.x - 3, y: pt.y - 3, width: 6, height: 6, fill: pinColors[idx] }, g);
+        });
+        el("text", { x: p1.x, y: p3.y + 18, "text-anchor": "middle", fill: "#0f172a", "font-size": 8.5, "font-weight": 800 }, g).textContent = "SG90";
+      }
+
+      g.addEventListener("mouseenter", () => highlightPart(p));
+      g.addEventListener("click", () => lockPart(p));
+    });
+  }
+
+  // Render BOM Checklist
+  function buildBom() {
+    const list = document.getElementById("bomList");
+    list.innerHTML = "";
+    parts.forEach(p => {
+      const div = document.createElement("div");
+      div.className = "bom-item";
+      div.id = `bom_${p.id}`;
+      div.innerHTML = `<span class="bom-name">${p.name}</span><span class="bom-loc">${p.loc}</span>`;
+      div.addEventListener("mouseenter", () => highlightPart(p));
+      div.addEventListener("click", () => lockPart(p));
+      list.appendChild(div);
+    });
+    document.getElementById("countBadge").textContent = `${parts.length} ITEMS`;
+  }
+
+  let locked = false;
+
+  function highlightNet(net, title, desc) {
+    if (locked) return;
+    applyNetVisuals(net, title, desc);
+  }
+
+  function lockNet(net, title, desc) {
+    locked = !locked;
+    applyNetVisuals(net, title + (locked ? " (LOCKED — Click again to unlock)" : ""), desc);
+  }
+
+  function highlightPart(p) {
+    if (locked) return;
+    applyNetVisuals(p.net, `${p.name} [${p.loc}]`, p.desc, p.id);
+  }
+
+  function lockPart(p) {
+    locked = !locked;
+    applyNetVisuals(p.net, `${p.name} [${p.loc}]` + (locked ? " (LOCKED)" : ""), p.desc, p.id);
+  }
+
+  function applyNetVisuals(net, title, desc, partId = null) {
+    document.getElementById("insNet").textContent = `NET: ${net}`;
+    document.getElementById("insTitle").textContent = title;
+    document.getElementById("insDesc").textContent = desc;
+
+    document.querySelectorAll(".hole").forEach(h => {
+      h.classList.toggle("net-active", h.getAttribute("data-net") === net);
+    });
+    document.querySelectorAll(".comp-group").forEach(g => {
+      g.classList.toggle("net-hl", g.getAttribute("data-net") === net);
+    });
+    document.querySelectorAll(".bom-item").forEach(b => {
+      b.classList.toggle("hl", partId && b.id === `bom_${partId}`);
+    });
+  }
+
+  function setStep(stepNum) {
+    locked = false;
+    document.querySelectorAll(".step-btn").forEach((btn, idx) => {
+      btn.classList.toggle("active", idx === stepNum);
+    });
+
+    const stepNames = [
+      "SHOWING ALL 6 ASSEMBLY STEPS",
+      "STEP 1: POWER RAILS & DECOUPLING",
+      "STEP 2: CMOS 555 IC & POWER PINS",
+      "STEP 3: 50 HZ DIODE-STEERED TIMING",
+      "STEP 4: PIN 5 MEMORY & 10K TRIMPOT",
+      "STEP 5: PUSH BUTTONS A, B & C",
+      "STEP 6: SG90 SERVO HEADER & SIGNAL"
+    ];
+    document.getElementById("stepTitle").textContent = stepNames[stepNum];
+
+    let visibleCount = 0;
+    parts.forEach(p => {
+      const grp = document.getElementById(`grp_${p.id}`);
+      const bom = document.getElementById(`bom_${p.id}`);
+      const show = stepNum === 0 || p.step <= stepNum;
+      const isCurrent = stepNum === 0 || p.step === stepNum;
+      grp.classList.toggle("dimmed", !show);
+      grp.style.opacity = !show ? "0.1" : (isCurrent ? "1" : "0.45");
+      bom.style.display = show ? "flex" : "none";
+      if (show) visibleCount++;
+    });
+    document.getElementById("countBadge").textContent = `${visibleCount} ITEMS`;
+  }
+
+  drawBreadboard();
+  drawParts();
+  buildBom();
+</script>
+</body>
+</html>

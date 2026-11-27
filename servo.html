@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>555 Timer SG90 Servo — Interactive Circuit & Internal X-Ray</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --panel: #131c31;
+    --border: #26344f;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --high: #22c55e;
+    --low: #f43f5e;
+    --warn: #f59e0b;
+    --purple: #a78bfa;
+  }
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body {
+    margin: 0; padding: 18px; background: var(--bg); color: var(--text);
+    display: flex; flex-direction: column; align-items: center;
+  }
+  .wrap { max-width: 1260px; width: 100%; display: grid; gap: 14px; }
+  header {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 20px;
+  }
+  h1 { font-size: 1.15rem; margin: 0; }
+  .sub { font-size: 0.82rem; color: var(--muted); margin-top: 2px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .btn {
+    background: #1e293b; color: var(--text); border: 1px solid #475569;
+    padding: 8px 14px; border-radius: 8px; font-size: 0.85rem; font-weight: 600;
+    cursor: pointer; user-select: none; transition: all 0.12s;
+  }
+  .btn:hover { border-color: var(--accent); }
+  .btn.active-a { background: #be123c; border-color: #fda4af; color: #fff; box-shadow: 0 0 14px rgba(244,63,94,0.5); }
+  .btn.active-b { background: #15803d; border-color: #86efac; color: #fff; box-shadow: 0 0 14px rgba(34,197,94,0.5); }
+  .btn.active-c { background: #0369a1; border-color: #7dd3fc; color: #fff; }
+  .speed-box { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; color: var(--muted); background: #0f172a; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border); }
+  .main-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 14px; }
+  @media (max-width: 980px) { .main-grid { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px;
+    display: flex; flex-direction: column;
+  }
+  .card-title {
+    font-size: 0.85rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
+    color: var(--accent); margin-bottom: 8px; display: flex; justify-content: space-between;
+  }
+  svg { width: 100%; height: auto; border-radius: 8px; background: #090e1a; border: 1px solid #1e293b; }
+  .wire { stroke: #475569; stroke-width: 2.2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .wire-vcc { stroke: #ef4444; stroke-width: 2.4; fill: none; }
+  .wire-gnd { stroke: #64748b; stroke-width: 2.4; fill: none; }
+  .flow-charge { stroke: #22c55e; stroke-width: 3.5; fill: none; stroke-dasharray: 8 8; animation: dash 0.6s linear infinite; }
+  .flow-disch { stroke: #f43f5e; stroke-width: 3.5; fill: none; stroke-dasharray: 8 8; animation: dash 0.6s linear infinite; }
+  .flow-ctrl { stroke: #a78bfa; stroke-width: 3.2; fill: none; stroke-dasharray: 6 6; animation: dash 0.5s linear infinite; }
+  @keyframes dash { to { stroke-dashoffset: -16; } }
+  .comp-body { fill: #1e293b; stroke: #94a3b8; stroke-width: 1.8; }
+  .lbl { fill: #e2e8f0; font-size: 11px; font-weight: 600; }
+  .lbl-sm { fill: #94a3b8; font-size: 9.5px; }
+  .lbl-val { fill: #38bdf8; font-size: 10.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .telemetry {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 10px;
+  }
+  .t-box {
+    background: #090e1a; border: 1px solid #1e293b; border-radius: 8px; padding: 8px; text-align: center;
+  }
+  .t-num { font-size: 1.05rem; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .t-lbl { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>555 Timer &rarr; SG90 Servo: External Schematic &amp; Internal Chip X-Ray</h1>
+      <div class="sub">Hold Button A or B (or press Center) to watch Pin 5 analog memory steer the internal comparators &amp; pulse width</div>
+    </div>
+    <div class="controls">
+      <button class="btn" id="btnA" onmousedown="pressBtn('A', true)" onmouseup="pressBtn('A', false)" onmouseleave="pressBtn('A', false)" ontouchstart="pressBtn('A', true)" ontouchend="pressBtn('A', false)">Hold Button A (CCW / 0&deg;)</button>
+      <button class="btn" id="btnB" onmousedown="pressBtn('B', true)" onmouseup="pressBtn('B', false)" onmouseleave="pressBtn('B', false)" ontouchstart="pressBtn('B', true)" ontouchend="pressBtn('B', false)">Hold Button B (CW / 180&deg;)</button>
+      <button class="btn active-c" onclick="snapCenter()">Snap 90&deg; Center</button>
+      <div class="speed-box">
+        <span>Sim Speed:</span>
+        <input type="range" id="simSpeed" min="0.2" max="2.5" step="0.1" value="1.0" style="width:80px; accent-color:#38bdf8;">
+        <span id="speedLbl">1.0x</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="main-grid">
+    <!-- LEFT: EXTERNAL CIRCUIT SCHEMATIC -->
+    <div class="card">
+      <div class="card-title">
+        <span>1. External Circuit Schematic (6V Supply, Zero Transistors)</span>
+        <span id="phaseBadge" style="color:#22c55e;">PHASE: CHARGING C1</span>
+      </div>
+      <svg viewBox="0 0 620 460">
+        <!-- +6V Top Rail -->
+        <line x1="25" y1="28" x2="595" y2="28" class="wire-vcc"/>
+        <text x="28" y="20" fill="#ef4444" font-size="11" font-weight="700">+6.0 V REGULATED RAIL</text>
+
+        <!-- GND Bottom Rail -->
+        <line x1="25" y1="432" x2="595" y2="432" class="wire-gnd"/>
+        <text x="28" y="448" fill="#94a3b8" font-size="11" font-weight="700">GND (0 V)</text>
+
+        <!-- Decoupling Cap -->
+        <line x1="55" y1="28" x2="55" y2="195" class="wire-vcc"/>
+        <rect x="43" y="195" width="24" height="6" fill="#38bdf8"/>
+        <rect x="43" y="207" width="24" height="6" fill="#64748b"/>
+        <line x1="55" y1="213" x2="55" y2="432" class="wire-gnd"/>
+        <text x="22" y="232" class="lbl-sm">470&mu;F</text>
+
+        <!-- Charge Path: +6V -> R_charge -> D1 -> C1 -->
+        <line x1="150" y1="28" x2="150" y2="62" class="wire-vcc"/>
+        <rect x="141" y="62" width="18" height="44" rx="3" class="comp-body"/>
+        <text x="165" y="82" class="lbl">R_charge</text>
+        <text x="165" y="95" class="lbl-val">22 k&Omega;</text>
+        <line x1="150" y1="106" x2="150" y2="132" class="wire"/>
+
+        <!-- Diode D1 -->
+        <polygon points="139,132 161,132 150,152" fill="#38bdf8"/>
+        <line x1="138" y1="152" x2="162" y2="152" stroke="#f8fafc" stroke-width="2.5"/>
+        <text x="166" y="146" class="lbl">D1 (1N4148)</text>
+
+        <!-- Animated Charge Overlay -->
+        <path id="animCharge" d="M 150 28 L 150 185 L 220 185 L 220 275" class="flow-charge"/>
+
+        <!-- Node Pin 2/6 + C1 -->
+        <line x1="150" y1="152" x2="150" y2="275" class="wire"/>
+        <line x1="150" y1="185" x2="290" y2="185" class="wire"/>
+        <circle cx="150" cy="185" r="4" fill="#38bdf8"/>
+        <text x="235" y="178" class="lbl-sm">Pins 2 &amp; 6</text>
+
+        <!-- C1 Capacitor -->
+        <rect x="136" y="275" width="28" height="5" fill="#38bdf8"/>
+        <rect x="136" y="286" width="28" height="5" fill="#64748b"/>
+        <!-- Dynamic C1 Charge Bar -->
+        <rect x="102" y="255" width="24" height="52" rx="4" fill="#0f172a" stroke="#475569"/>
+        <rect id="c1FillExt" x="104" y="285" width="20" height="20" rx="2" fill="#22c55e"/>
+        <text x="95" y="320" class="lbl-val" id="c1VoltExt">3.0V</text>
+        <text x="168" y="285" class="lbl">C1 (100 nF)</text>
+        <line x1="150" y1="291" x2="150" y2="432" class="wire-gnd"/>
+
+        <!-- Discharge Path: Pin 2/6 -> D2 -> R_disch -> Pin 7 -->
+        <line x1="150" y1="220" x2="195" y2="220" class="wire"/>
+        <polygon points="195,210 195,230 213,220" fill="#f43f5e"/>
+        <line x1="213" y1="209" x2="213" y2="231" stroke="#f8fafc" stroke-width="2.5"/>
+        <text x="192" y="203" class="lbl-sm">D2</text>
+        <line x1="213" y1="220" x2="228" y2="220" class="wire"/>
+        <rect x="228" y="212" width="44" height="16" rx="3" class="comp-body"/>
+        <text x="232" y="240" class="lbl-sm">270k&Omega;</text>
+        <line x1="272" y1="220" x2="290" y2="220" class="wire"/>
+
+        <!-- Animated Discharge Overlay -->
+        <path id="animDisch" d="M 150 275 L 150 220 L 290 220" class="flow-disch" style="display:none;"/>
+
+        <!-- 555 Chip Package (Center) -->
+        <rect x="290" y="130" width="125" height="175" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="2.2"/>
+        <text x="352" y="154" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="800">CMOS 555</text>
+        <text x="352" y="169" text-anchor="middle" fill="#94a3b8" font-size="9.5">TLC555 / LMC555</text>
+
+        <!-- Pin 8 & Pin 4 to +6V -->
+        <line x1="330" y1="28" x2="330" y2="130" class="wire-vcc"/>
+        <line x1="375" y1="28" x2="375" y2="130" class="wire-vcc"/>
+        <text x="315" y="122" class="lbl-sm">8:VCC</text>
+        <text x="362" y="122" class="lbl-sm">4:RST</text>
+
+        <!-- Pin 1 to GND -->
+        <line x1="325" y1="305" x2="325" y2="432" class="wire-gnd"/>
+        <text x="302" y="320" class="lbl-sm">1:GND</text>
+
+        <!-- Left Pins -->
+        <text x="297" y="189" class="lbl-sm">2/6:TR/TH</text>
+        <text x="297" y="224" class="lbl-sm">7:DISCH</text>
+
+        <!-- Right Pins -->
+        <text x="373" y="189" class="lbl-sm">3:OUT</text>
+        <text x="368" y="268" class="lbl-sm">5:CTRL</text>
+
+        <!-- Pin 5 Memory & Jog Buttons -->
+        <line x1="415" y1="264" x2="465" y2="264" class="wire"/>
+        <circle cx="465" cy="264" r="4" fill="#a78bfa"/>
+        <!-- C_mem -->
+        <line x1="465" y1="264" x2="465" y2="345" class="wire"/>
+        <rect x="451" y="345" width="28" height="5" fill="#a78bfa"/>
+        <rect x="451" y="355" width="28" height="5" fill="#64748b"/>
+        <line x1="465" y1="360" x2="465" y2="432" class="wire-gnd"/>
+        <text x="482" y="352" class="lbl">C_mem</text>
+        <text x="482" y="365" class="lbl-val">22 &mu;F</text>
+        <text x="482" y="378" class="lbl-val" id="vCtrlExt">3.55 V</text>
+
+        <!-- Button B (CW -> +6V) -->
+        <line x1="535" y1="28" x2="535" y2="60" class="wire-vcc"/>
+        <rect x="526" y="60" width="18" height="36" rx="3" class="comp-body"/>
+        <text x="550" y="82" class="lbl-sm">R_lim_hi (240k)</text>
+        <line x1="535" y1="96" x2="535" y2="118" class="wire"/>
+        <!-- Switch B Graphic -->
+        <circle cx="535" cy="118" r="3.5" fill="#f8fafc"/>
+        <circle cx="535" cy="146" r="3.5" fill="#f8fafc"/>
+        <line id="swBLine" x1="535" y1="146" x2="520" y2="122" stroke="#22c55e" stroke-width="3"/>
+        <text x="548" y="136" class="lbl" fill="#22c55e">BTN B (CW)</text>
+        <line x1="535" y1="146" x2="535" y2="168" class="wire"/>
+        <rect x="526" y="168" width="18" height="36" rx="3" class="comp-body"/>
+        <text x="550" y="190" class="lbl-sm">100k&Omega;</text>
+        <polyline points="535,204 535,264 465,264" class="wire"/>
+        <polyline id="animBtnB" points="535,28 535,264 465,264" class="flow-ctrl" style="display:none;"/>
+
+        <!-- Button A (CCW -> GND) -->
+        <polyline points="465,264 535,264 535,284" class="wire"/>
+        <rect x="526" y="284" width="18" height="34" rx="3" class="comp-body"/>
+        <text x="550" y="305" class="lbl-sm">33k&Omega;</text>
+        <line x1="535" y1="318" x2="535" y2="336" class="wire"/>
+        <!-- Switch A Graphic -->
+        <circle cx="535" cy="336" r="3.5" fill="#f8fafc"/>
+        <circle cx="535" cy="364" r="3.5" fill="#f8fafc"/>
+        <line id="swALine" x1="535" y1="364" x2="520" y2="340" stroke="#f43f5e" stroke-width="3"/>
+        <text x="548" y="354" class="lbl" fill="#f43f5e">BTN A (CCW)</text>
+        <line x1="535" y1="364" x2="535" y2="382" class="wire"/>
+        <rect x="526" y="382" width="18" height="34" rx="3" class="comp-body"/>
+        <text x="550" y="403" class="lbl-sm">R_lim_lo (22k)</text>
+        <line x1="535" y1="416" x2="535" y2="432" class="wire-gnd"/>
+        <polyline id="animBtnA" points="465,264 535,264 535,432" class="flow-ctrl" style="display:none;"/>
+
+        <!-- Pin 3 Output to Servo -->
+        <line x1="415" y1="185" x2="438" y2="185" class="wire"/>
+        <rect x="438" y="178" width="28" height="14" rx="2" class="comp-body"/>
+        <text x="440" y="173" class="lbl-sm">220&Omega;</text>
+        <line x1="466" y1="185" x2="485" y2="185" class="wire"/>
+
+        <!-- SG90 Servo Box -->
+        <rect x="485" y="46" width="122" height="108" rx="8" fill="#0f172a" stroke="#38bdf8" stroke-width="1.6" opacity="0.92"/>
+        <text x="546" y="63" text-anchor="middle" class="lbl">SG90 SERVO</text>
+        <!-- Servo Dial -->
+        <path d="M 506 132 A 40 40 0 0 1 586 132" fill="none" stroke="#334155" stroke-width="7" stroke-linecap="round"/>
+        <g id="servoHorn" transform="rotate(0 546 132)">
+          <line x1="546" y1="132" x2="546" y2="96" stroke="#38bdf8" stroke-width="4" stroke-linecap="round"/>
+          <circle cx="546" cy="132" r="6" fill="#f8fafc"/>
+        </g>
+        <text id="servoAngleSvg" x="546" y="148" text-anchor="middle" class="lbl-val">90&deg;</text>
+      </svg>
+    </div>
+
+    <!-- RIGHT: INTERNAL 555 CHIP X-RAY -->
+    <div class="card">
+      <div class="card-title">
+        <span>2. Internal 555 Architecture (Live State)</span>
+        <span id="outStateBadge" style="color:#22c55e;">PIN 3 OUT: HIGH (+4.8V)</span>
+      </div>
+      <svg viewBox="0 0 540 460">
+        <!-- Chip Border -->
+        <rect x="16" y="16" width="508" height="428" rx="12" fill="#0d1526" stroke="#334155" stroke-width="2"/>
+        <text x="30" y="38" fill="#94a3b8" font-size="11" font-weight="700">INSIDE THE 555 TIMER IC</text>
+
+        <!-- Internal Resistor Divider (Left Column) -->
+        <line x1="90" y1="48" x2="90" y2="75" class="wire-vcc"/>
+        <text x="68" y="45" fill="#ef4444" font-size="10" font-weight="700">VCC (6.0V)</text>
+
+        <!-- R_int_hi (100k) -->
+        <rect x="78" y="75" width="24" height="58" rx="4" class="comp-body"/>
+        <text x="45" y="102" class="lbl-sm">R_int</text>
+        <text x="42" y="114" class="lbl-sm">100k&Omega;</text>
+
+        <!-- Node A: Upper Threshold (Pin 5) -->
+        <line x1="90" y1="133" x2="90" y2="180" class="wire"/>
+        <circle cx="90" cy="155" r="5" fill="#a78bfa"/>
+        <line x1="25" y1="155" x2="90" y2="155" stroke="#a78bfa" stroke-width="2.5"/>
+        <text x="24" y="147" fill="#a78bfa" font-size="10" font-weight="700">PIN 5 (CTRL)</text>
+        <text id="intVthresh" x="102" y="148" fill="#a78bfa" font-size="11" font-weight="700">V_THRES = 3.55 V</text>
+        <!-- Line to Threshold Comparator (-) -->
+        <polyline points="90,155 185,155 185,138 215,138" stroke="#a78bfa" stroke-width="2" fill="none"/>
+
+        <!-- R_int_mid (100k) -->
+        <rect x="78" y="180" width="24" height="58" rx="4" class="comp-body"/>
+        <text x="45" y="207" class="lbl-sm">R_int</text>
+        <text x="42" y="219" class="lbl-sm">100k&Omega;</text>
+
+        <!-- Node B: Lower Trigger (0.5 * Pin 5) -->
+        <line x1="90" y1="238" x2="90" y2="285" class="wire"/>
+        <circle cx="90" cy="260" r="5" fill="#38bdf8"/>
+        <text id="intVtrig" x="102" y="253" fill="#38bdf8" font-size="11" font-weight="700">V_TRIG = 1.78 V</text>
+        <!-- Line to Trigger Comparator (+) -->
+        <polyline points="90,260 215,260" stroke="#38bdf8" stroke-width="2" fill="none"/>
+
+        <!-- R_int_lo (100k) -->
+        <rect x="78" y="285" width="24" height="58" rx="4" class="comp-body"/>
+        <text x="45" y="312" class="lbl-sm">R_int</text>
+        <text x="42" y="324" class="lbl-sm">100k&Omega;</text>
+        <line x1="90" y1="343" x2="90" y2="395" class="wire-gnd"/>
+        <text x="68" y="410" fill="#94a3b8" font-size="10" font-weight="700">GND (0V)</text>
+
+        <!-- Comparator 1: Threshold (Top) -->
+        <polygon id="compThres" points="215,95 215,155 275,125" fill="#1e293b" stroke="#94a3b8" stroke-width="2"/>
+        <text x="222" y="116" fill="#22c55e" font-size="12" font-weight="800">+</text>
+        <text x="222" y="143" fill="#a78bfa" font-size="12" font-weight="800">&minus;</text>
+        <text x="215" y="88" class="lbl-sm">THRESHOLD COMP</text>
+        <!-- Pin 6 Input -->
+        <line x1="145" y1="112" x2="215" y2="112" stroke="#22c55e" stroke-width="2"/>
+        <text x="142" y="106" fill="#22c55e" font-size="10" font-weight="700">PIN 6 (C1)</text>
+
+        <!-- Comparator 2: Trigger (Bottom) -->
+        <polygon id="compTrig" points="215,245 215,305 275,275" fill="#1e293b" stroke="#94a3b8" stroke-width="2"/>
+        <text x="222" y="266" fill="#38bdf8" font-size="12" font-weight="800">+</text>
+        <text x="222" y="293" fill="#22c55e" font-size="12" font-weight="800">&minus;</text>
+        <text x="215" y="238" class="lbl-sm">TRIGGER COMP</text>
+        <!-- Pin 2 Input -->
+        <line x1="145" y1="288" x2="215" y2="288" stroke="#22c55e" stroke-width="2"/>
+        <text x="142" y="303" fill="#22c55e" font-size="10" font-weight="700">PIN 2 (C1)</text>
+
+        <!-- Wires from Comparators to SR Flip-Flop -->
+        <line id="wireReset" x1="275" y1="125" x2="325" y2="165" class="wire"/>
+        <line id="wireSet" x1="275" y1="275" x2="325" y2="235" class="wire"/>
+
+        <!-- SR Flip-Flop Block -->
+        <rect x="325" y="145" width="92" height="110" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/>
+        <text x="371" y="168" text-anchor="middle" class="lbl">SR FLIP-FLOP</text>
+        <text x="334" y="172" fill="#f43f5e" font-size="10" font-weight="700">R</text>
+        <text x="334" y="242" fill="#22c55e" font-size="10" font-weight="700">S</text>
+        <text x="400" y="175" fill="#38bdf8" font-size="11" font-weight="700">Q</text>
+        <text x="398" y="242" fill="#f59e0b" font-size="11" font-weight="700">Q&#772;</text>
+        <text id="ffStateTxt" x="371" y="206" text-anchor="middle" fill="#22c55e" font-size="11" font-weight="800">SET (Q=1)</text>
+
+        <!-- Output Stage (Pin 3) -->
+        <line x1="417" y1="170" x2="450" y2="170" class="wire"/>
+        <rect id="outDriverBox" x="450" y="148" width="58" height="44" rx="6" fill="#15803d" stroke="#86efac" stroke-width="1.8"/>
+        <text x="479" y="168" text-anchor="middle" fill="#fff" font-size="10" font-weight="700">PIN 3</text>
+        <text id="outDriverTxt" x="479" y="182" text-anchor="middle" fill="#fff" font-size="10" font-weight="800">HIGH</text>
+
+        <!-- Internal Discharge Transistor / Switch (Pin 7) -->
+        <polyline points="417,238 440,238 440,325" class="wire"/>
+        <text x="455" y="295" class="lbl-sm">DISCHARGE</text>
+        <text x="455" y="307" class="lbl-sm">SWITCH (PIN 7)</text>
+        <!-- Switch Contacts -->
+        <line x1="440" y1="325" x2="440" y2="345" class="wire"/>
+        <circle cx="440" cy="345" r="4" fill="#f8fafc"/>
+        <circle cx="440" cy="382" r="4" fill="#f8fafc"/>
+        <line id="dischSwitchArm" x1="440" y1="382" x2="422" y2="352" stroke="#f59e0b" stroke-width="3.5" stroke-linecap="round"/>
+        <text id="dischStateTxt" x="454" y="368" fill="#22c55e" font-size="10" font-weight="700">OPEN (OFF)</text>
+        <line x1="440" y1="382" x2="440" y2="405" class="wire-gnd"/>
+        <text x="424" y="420" fill="#94a3b8" font-size="10" font-weight="700">GND</text>
+
+        <!-- Live Waveform Scope at Bottom of X-Ray -->
+        <rect x="135" y="340" width="265" height="88" rx="6" fill="#060a14" stroke="#1e293b"/>
+        <text x="144" y="354" class="lbl-sm">LIVE C1 RAMP vs. PIN 3 PULSE</text>
+        <polyline id="scopeC1" points="" fill="none" stroke="#38bdf8" stroke-width="2"/>
+        <polyline id="scopeOut" points="" fill="none" stroke="#22c55e" stroke-width="2"/>
+      </svg>
+    </div>
+  </div>
+
+  <!-- TELEMETRY FOOTER -->
+  <div class="telemetry">
+    <div class="t-box"><div class="t-num" id="telVctrl">3.55 V</div><div class="t-lbl">Pin 5 Memory (V_CTRL)</div></div>
+    <div class="t-box"><div class="t-num" id="telVc1">2.40 V</div><div class="t-lbl">C1 Instant Voltage</div></div>
+    <div class="t-box"><div class="t-num" id="telPulse">1.51 ms</div><div class="t-lbl">Output Pulse (t_HIGH)</div></div>
+    <div class="t-box"><div class="t-num" id="telAngle">91&deg;</div><div class="t-lbl">SG90 Servo Angle</div></div>
+    <div class="t-box"><div class="t-num" id="telFreq">51.2 Hz</div><div class="t-lbl">Frame Frequency</div></div>
+  </div>
+</div>
+
+<script>
+  // Circuit constants (6V supply, CMOS 555: R_int = 100k/200k)
+  const Vcc = 6.0;
+  const Vdiode = 0.65;
+  const Veff = Vcc - Vdiode; // 5.35 V
+  const Rc = 22000;          // 22 kOhm
+  const Rd = 270000;         // 270 kOhm
+  const C1 = 100e-9;         // 100 nF
+  const Cmem = 22e-6;        // 22 uF
+
+  let vCtrl = 3.55;          // Start near 90 deg center
+  let vC1 = 2.0;
+  let isCharging = true;     // true = Pin 3 HIGH, false = Pin 3 LOW
+  let btnA = false;
+  let btnB = false;
+
+  const scopeHistoryC1 = [];
+  const scopeHistoryOut = [];
+  const maxSamples = 120;
+
+  function pressBtn(which, state) {
+    if (which === 'A') {
+      btnA = state;
+      document.getElementById('btnA').classList.toggle('active-a', state);
+      document.getElementById('swALine').setAttribute('x2', state ? '535' : '520');
+      document.getElementById('swALine').setAttribute('y2', state ? '336' : '340');
+      document.getElementById('animBtnA').style.display = state ? 'inline' : 'none';
+    } else {
+      btnB = state;
+      document.getElementById('btnB').classList.toggle('active-b', state);
+      document.getElementById('swBLine').setAttribute('x2', state ? '535' : '520');
+      document.getElementById('swBLine').setAttribute('y2', state ? '118' : '122');
+      document.getElementById('animBtnB').style.display = state ? 'inline' : 'none';
+    }
+  }
+
+  function snapCenter() {
+    vCtrl = 3.55;
+  }
+
+  let lastTime = performance.now();
+
+  function tick(now) {
+    const dtReal = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    const speed = parseFloat(document.getElementById('simSpeed').value);
+    document.getElementById('speedLbl').textContent = speed.toFixed(1) + 'x';
+
+    // 1. Update Pin 5 (C_mem) voltage based on Button A / B & CMOS internal divider (100k to 6V, 200k to GND)
+    let gTotal = (1 / 100000) + (1 / 200000);
+    let iSum = Vcc / 100000;
+
+    if (btnB) { // Top path: 240k + 100k = 340k to +6V
+      gTotal += 1 / 340000;
+      iSum += Vcc / 340000;
+    }
+    if (btnA) { // Bottom path: 33k + 200k = 233k (or 55k fast jog)
+      gTotal += 1 / 55000;
+    }
+
+    const vTarget = iSum / gTotal;
+    const rThevenin = 1 / gTotal;
+    // Slight speedup on Cmem charging so UI feels responsive while holding
+    const tauMem = (rThevenin * Cmem) / (speed * 2.2);
+    if (btnA || btnB) {
+      vCtrl += (vTarget - vCtrl) * (1 - Math.exp(-dtReal / tauMem));
+    }
+
+    const vThres = vCtrl;
+    const vTrig = 0.5 * vCtrl;
+
+    // 2. Slow-motion visual oscillator step (~1.2 seconds per visual cycle at 1.0x so human eye sees ramp)
+    const visualStep = dtReal * speed * 1.6;
+
+    if (isCharging) {
+      const span = Math.max(0.2, vThres - vTrig);
+      vC1 += span * visualStep * 2.2;
+      if (vC1 >= vThres) {
+        vC1 = vThres;
+        isCharging = false;
+      }
+    } else {
+      const span = Math.max(0.2, vThres - vTrig);
+      vC1 -= span * visualStep * 1.1;
+      if (vC1 <= vTrig) {
+        vC1 = vTrig;
+        isCharging = true;
+      }
+    }
+
+    // 3. Exact physical calculations for telemetry & servo angle
+    const tHighSec = Rc * C1 * Math.log((Veff - vTrig) / (Veff - vThres));
+    const tLowSec = Rd * C1 * Math.LN2;
+    const tHighMs = tHighSec * 1000;
+    const freq = 1 / (tHighSec + tLowSec);
+    const angle = Math.max(0, Math.min(180, ((tHighMs - 0.5) / 2.0) * 180));
+
+    // 4. Update Schematic & X-Ray DOM
+    document.getElementById('vCtrlExt').textContent = vCtrl.toFixed(2) + ' V';
+    document.getElementById('c1VoltExt').textContent = vC1.toFixed(2) + 'V';
+    const fillPct = Math.max(0.08, Math.min(1, vC1 / 5.0));
+    const barH = Math.round(48 * fillPct);
+    document.getElementById('c1FillExt').setAttribute('y', 305 - barH);
+    document.getElementById('c1FillExt').setAttribute('height', barH);
+    document.getElementById('c1FillExt').setAttribute('fill', isCharging ? '#22c55e' : '#f43f5e');
+
+    // Flow animations
+    document.getElementById('animCharge').style.display = isCharging ? 'inline' : 'none';
+    document.getElementById('animDisch').style.display = isCharging ? 'none' : 'inline';
+
+    // Phase & Output Badges
+    const phaseBadge = document.getElementById('phaseBadge');
+    const outBadge = document.getElementById('outStateBadge');
+    const outBox = document.getElementById('outDriverBox');
+    const outTxt = document.getElementById('outDriverTxt');
+    const ffTxt = document.getElementById('ffStateTxt');
+    const dischArm = document.getElementById('dischSwitchArm');
+    const dischTxt = document.getElementById('dischStateTxt');
+
+    if (isCharging) {
+      phaseBadge.textContent = 'PHASE: CHARGING C1 (THROUGH D1)';
+      phaseBadge.style.color = '#22c55e';
+      outBadge.textContent = 'PIN 3 OUT: HIGH (+4.8V PULSE)';
+      outBadge.style.color = '#22c55e';
+      outBox.setAttribute('fill', '#15803d');
+      outBox.setAttribute('stroke', '#86efac');
+      outTxt.textContent = 'HIGH';
+      ffTxt.textContent = 'SET (Q=1)';
+      ffTxt.setAttribute('fill', '#22c55e');
+      dischArm.setAttribute('x2', '422');
+      dischArm.setAttribute('y2', '352');
+      dischTxt.textContent = 'OPEN (OFF)';
+      dischTxt.setAttribute('fill', '#22c55e');
+    } else {
+      phaseBadge.textContent = 'PHASE: DISCHARGING C1 (D2 -> PIN 7)';
+      phaseBadge.style.color = '#f43f5e';
+      outBadge.textContent = 'PIN 3 OUT: LOW (0V GAP)';
+      outBadge.style.color = '#f43f5e';
+      outBox.setAttribute('fill', '#be123c');
+      outBox.setAttribute('stroke', '#fda4af');
+      outTxt.textContent = 'LOW (0V)';
+      ffTxt.textContent = 'RESET (Q=0)';
+      ffTxt.setAttribute('fill', '#f43f5e');
+      dischArm.setAttribute('x2', '440');
+      dischArm.setAttribute('y2', '345');
+      dischTxt.textContent = 'CLOSED (GND)';
+      dischTxt.setAttribute('fill', '#f43f5e');
+    }
+
+    // Comparator flash near switching points
+    const nearTop = !isCharging && (vThres - vC1) < 0.25;
+    const nearBot = isCharging && (vC1 - vTrig) < 0.25;
+    document.getElementById('compThres').setAttribute('stroke', nearTop ? '#f43f5e' : '#94a3b8');
+    document.getElementById('compTrig').setAttribute('stroke', nearBot ? '#22c55e' : '#94a3b8');
+
+    // Internal Threshold Readouts
+    document.getElementById('intVthresh').textContent = `V_THRES = ${vThres.toFixed(2)} V`;
+    document.getElementById('intVtrig').textContent = `V_TRIG = ${vTrig.toFixed(2)} V`;
+
+    // Servo Horn
+    document.getElementById('servoHorn').setAttribute('transform', `rotate(${angle - 90} 546 132)`);
+    document.getElementById('servoAngleSvg').textContent = `${Math.round(angle)}\u00B0`;
+
+    // Scope Trace
+    scopeHistoryC1.push(vC1);
+    scopeHistoryOut.push(isCharging ? 1 : 0);
+    if (scopeHistoryC1.length > maxSamples) {
+      scopeHistoryC1.shift();
+      scopeHistoryOut.shift();
+    }
+
+    const ptsC1 = scopeHistoryC1.map((v, i) => {
+      const x = 142 + (i / maxSamples) * 250;
+      const y = 420 - (v / 5.5) * 55;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    }).join(' ');
+
+    const ptsOut = scopeHistoryOut.map((s, i) => {
+      const x = 142 + (i / maxSamples) * 250;
+      const y = s ? 368 : 418;
+      return `${x.toFixed(1)},${y}`;
+    }).join(' ');
+
+    document.getElementById('scopeC1').setAttribute('points', ptsC1);
+    document.getElementById('scopeOut').setAttribute('points', ptsOut);
+
+    // Footer Telemetry
+    document.getElementById('telVctrl').textContent = vCtrl.toFixed(2) + ' V';
+    document.getElementById('telVc1').textContent = vC1.toFixed(2) + ' V';
+    document.getElementById('telPulse').textContent = tHighMs.toFixed(2) + ' ms';
+    document.getElementById('telAngle').textContent = Math.round(angle) + '\u00B0';
+    document.getElementById('telFreq').textContent = freq.toFixed(1) + ' Hz';
+
+    requestAnimationFrame(tick);
+  }
+
+  requestAnimationFrame(tick);
+</script>
+</body>
+</html>
